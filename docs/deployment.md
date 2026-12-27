@@ -653,6 +653,33 @@ curl -fsS http://127.0.0.1/api/public/context
 - 如服务器无法直接访问 GHCR，可在可访问网络的环境 `docker pull` 后 `docker save`，上传到服务器 `docker load`。
 - 可执行 `export COMPOSE_FILE=docker-compose.deploy.yml`（或写入 `~/.bashrc`），之后下文的 `docker compose` 命令可省略 `-f` 参数。
 
+### 5.6 手动更新部署（GitHub Actions `workflow_dispatch`）
+
+每次代码更新推送到 `main` 后，可在 GitHub 仓库 `Actions → build-and-package → Run workflow`（选择 `main` 分支）手动触发一次更新部署：
+
+1. `images` 任务从当前提交重新构建前后端镜像并推送 GHCR（标签 `latest` 与 `sha-<短哈希>`）；
+2. `deploy` 任务通过 SSH 登录远程服务器，同步 `docker-compose.deploy.yml`，拉取本次构建的镜像标签并执行 `docker compose up -d --wait` 完成重启与健康等待；
+3. 标签推送（`v*`）仍只负责构建镜像和发布源码归档，不会自动部署服务器；部署由 `workflow_dispatch` 手动触发。
+
+首次使用前在 GitHub 仓库 `Settings → Secrets and variables → Actions` 添加以下 Repository secrets：
+
+| Secret | 说明 |
+| --- | --- |
+| `DEPLOY_HOST` | 远程服务器 IP 或域名 |
+| `DEPLOY_USER` | SSH 用户名（需对部署目录有写权限，且可执行 `docker compose`，通常已加入 `docker` 组） |
+| `DEPLOY_PORT` | SSH 端口（可选，未设置默认 `22`） |
+| `DEPLOY_PATH` | 服务器部署目录，例如 `/opt/learning-assistant` |
+| `DEPLOY_SSH_KEY` | SSH 私钥内容（对应公钥已加入服务器部署用户 `~/.ssh/authorized_keys`） |
+
+服务器一次性准备（首次部署）：
+
+- 创建 `$DEPLOY_PATH` 目录与 `data/`；
+- 在 `$DEPLOY_PATH/.env` 写入生产配置（参考第 3.4 节与 `docs/installation.md` 第 5 节）；
+- 若 GHCR 镜像包为私有，使用部署用户在服务器执行一次 `docker login ghcr.io`（PAT 需含 `read:packages` 权限），或将两个包设为 Public；
+- 确认部署用户可执行 `docker compose version`，且 SSH 端口可从 GitHub Actions runner 访问。
+
+完成后，日常更新只需推送代码到 `main`，再在 GitHub 界面手动运行 `build-and-package` 工作流即可完成“构建镜像 → 远程拉取 → 重启服务”。
+
 ## 6. 更新发布与回滚
 
 ### 6.1 发布更新（正式路径：拉取 GHCR 新镜像）
