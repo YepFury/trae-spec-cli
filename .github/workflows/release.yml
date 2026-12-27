@@ -174,4 +174,4 @@ jobs:
           ssh -i ~/.ssh/deploy_key -p "${PORT}" \
             -o StrictHostKeyChecking=yes \
             "${DEPLOY_USER}@${DEPLOY_HOST}" \
-            "set -euo pipefail; cd '${DEPLOY_PATH}'; export IMAGE_TAG='${IMAGE_TAG}' GHCR_OWNER='${GHCR_OWNER}'; docker compose -f docker-compose.deploy.yml pull; docker compose -f docker-compose.deploy.yml up -d --wait; docker compose -f docker-compose.deploy.yml ps"
+            "set -euo pipefail; cd '${DEPLOY_PATH}'; export IMAGE_TAG='${IMAGE_TAG}' GHCR_OWNER='${GHCR_OWNER}'; docker compose -f docker-compose.deploy.yml pull; docker compose -f docker-compose.deploy.yml up -d --wait; docker compose -f docker-compose.deploy.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile; docker compose -f docker-compose.deploy.yml ps"
