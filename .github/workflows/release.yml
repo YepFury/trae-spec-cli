@@ -82,6 +82,7 @@ jobs:
 
       - name: Create source archive
         run: |
+          ARCHIVE="${RUNNER_TEMP}/learning-assistant-src-${GITHUB_REF_NAME}.tar.gz"
           tar \
             --exclude='.git' \
             --exclude='.github' \
@@ -94,7 +95,8 @@ jobs:
             --exclude='data' \
             --exclude='frontend/dist' \
             --exclude='frontend/coverage' \
-            -czf "learning-assistant-src-${GITHUB_REF_NAME}.tar.gz" .
+            -czf "${ARCHIVE}" .
+          cp "${ARCHIVE}" "learning-assistant-src-${GITHUB_REF_NAME}.tar.gz"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
