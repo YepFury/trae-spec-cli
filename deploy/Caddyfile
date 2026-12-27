@@ -1,0 +1,12 @@
+anyfu.site {
+	encode zstd gzip
+	reverse_proxy frontend:80
+}
+
+www.anyfu.site {
+	redir https://anyfu.site{uri} permanent
+}
+
+http://162.14.103.108 {
+	redir https://anyfu.site{uri} permanent
+}

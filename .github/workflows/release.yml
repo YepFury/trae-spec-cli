@@ -146,7 +146,7 @@ jobs:
           PORT="${DEPLOY_PORT:-22}"
           ssh-keyscan -p "${PORT}" -H "${DEPLOY_HOST}" >> ~/.ssh/known_hosts
 
-      - name: Sync deploy compose file
+      - name: Sync deploy compose file and Caddyfile
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
@@ -157,6 +157,9 @@ jobs:
           scp -i ~/.ssh/deploy_key -P "${PORT}" \
             -o StrictHostKeyChecking=yes \
             docker-compose.deploy.yml "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/docker-compose.deploy.yml"
+          scp -i ~/.ssh/deploy_key -P "${PORT}" \
+            -o StrictHostKeyChecking=yes \
+            deploy/Caddyfile "${DEPLOY_USER}@${DEPLOY_HOST}:${DEPLOY_PATH}/Caddyfile"
 
       - name: Pull images and restart services
         env:
