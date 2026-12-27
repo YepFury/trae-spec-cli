@@ -650,6 +650,7 @@ curl -fsS http://127.0.0.1/api/public/context
 ```
 
 - 镜像所有者可通过环境变量 `GHCR_OWNER` 覆盖（默认 `yepfury`）；版本标签通过 `IMAGE_TAG` 指定（默认 `latest`），生产建议固定版本标签。
+- 镜像仓库地址可通过 `GHCR_REGISTRY` 覆盖（默认 `ghcr.io`）；如果服务器直连 GHCR 下载很慢，可在服务器 `.env` 中设置 `GHCR_REGISTRY=ghcr.nju.edu.cn` 等可访问的 GHCR 镜像代理（请自行评估代理可信度并核对镜像摘要），无需修改工作流或 Compose 文件。
 - 如服务器无法直接访问 GHCR，可在可访问网络的环境 `docker pull` 后 `docker save`，上传到服务器 `docker load`。
 - 可执行 `export COMPOSE_FILE=docker-compose.deploy.yml`（或写入 `~/.bashrc`），之后下文的 `docker compose` 命令可省略 `-f` 参数。
 
@@ -674,7 +675,7 @@ curl -fsS http://127.0.0.1/api/public/context
 服务器一次性准备（首次部署）：
 
 - 创建 `$DEPLOY_PATH` 目录与 `data/`；
-- 在 `$DEPLOY_PATH/.env` 写入生产配置（参考第 3.4 节与 `docs/installation.md` 第 5 节）；
+- 在 `$DEPLOY_PATH/.env` 写入生产配置（参考第 3.4 节与 `docs/installation.md` 第 5 节）；如服务器直连 GHCR 较慢，可追加 `GHCR_REGISTRY=ghcr.nju.edu.cn`；
 - 若 GHCR 镜像包为私有，使用部署用户在服务器执行一次 `docker login ghcr.io`（PAT 需含 `read:packages` 权限），或将两个包设为 Public；
 - 确认部署用户可执行 `docker compose version`，且 SSH 端口可从 GitHub Actions runner 访问。
 
