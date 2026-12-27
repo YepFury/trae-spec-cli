@@ -1,0 +1,24 @@
+# syntax=docker/dockerfile:1
+
+# 阶段 1：前端构建（Node.js 20 + npm 依赖仅存在于此阶段）
+FROM node:20-bookworm-slim AS build
+WORKDIR /build
+
+# 先复制锁文件以利用缓存；npm ci 会安装 devDependencies（vue-tsc/vite 构建必需）
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+
+COPY frontend/ ./
+# 前端 API 基础路径在构建期注入；Nginx 同源代理 /api 时保持默认 /api
+ARG VITE_API_BASE_URL=/api
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
+# 执行 vue-tsc --noEmit && vite build，输出 /build/dist
+RUN npm run build
+
+# 阶段 2：Nginx 静态托管 + /api 反向代理
+FROM nginx:1.27-alpine
+COPY --from=build /build/dist /usr/share/nginx/html
+COPY deploy/nginx.conf /etc/nginx/conf.d/default.conf
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD wget -q -O /dev/null http://127.0.0.1/ || exit 1

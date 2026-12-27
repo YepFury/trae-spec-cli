@@ -1,0 +1,41 @@
+# 后端运行镜像：Python 3.12 + pyproject.toml 运行依赖
+# 方案 B 前后端分离部署时由 Nginx 容器反向代理到本容器 8000 端口
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app/backend
+
+# 可选系统依赖：需要解析旧版 .ppt 时取消注释（镜像会明显变大）
+# RUN apt-get update \
+#     && apt-get install -y --no-install-recommends libreoffice-impress fonts-noto-cjk \
+#     && rm -rf /var/lib/apt/lists/*
+
+# 可选系统依赖：需要 ClamAV 上传病毒扫描时取消注释（使用前需更新病毒库）
+# RUN apt-get update \
+#     && apt-get install -y --no-install-recommends clamav \
+#     && rm -rf /var/lib/apt/lists/*
+
+# 从 pyproject.toml 读取运行依赖安装（不安装 pytest/ruff/black 等开发依赖）
+COPY backend/pyproject.toml ./
+RUN python -c "import tomllib; d=tomllib.load(open('pyproject.toml','rb')); print('\n'.join(d['project']['dependencies']))" > /tmp/requirements.txt \
+    && pip install --no-cache-dir --upgrade pip \
+    && pip install --no-cache-dir -r /tmp/requirements.txt \
+    && rm -f /tmp/requirements.txt
+
+# 复制后端源码、Alembic 迁移与配置（.dockerignore 已排除 .env/.venv/data 等）
+COPY backend/ ./
+
+# 运行期数据目录；部署时通过 ./data:/app/backend/data 持久化
+RUN mkdir -p /app/backend/data/uploads /app/backend/data/reports
+
+EXPOSE 8000
+
+# 健康检查：访问公开上下文接口
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/public/context', timeout=3)" || exit 1
+
+# SQLite + 进程内 Worker 场景必须单进程运行
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
